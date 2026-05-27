@@ -47,6 +47,10 @@
 #include "libunicode.h"
 #include "dtoa.h"
 
+// [Debugger Begin] PC to line
+#include "quickjs-debugger.h"
+// [Debugger End]
+
 #define OPTIMIZE         1
 #define SHORT_OPCODES    1
 #if defined(__EMSCRIPTEN__)
@@ -7489,6 +7493,40 @@ static int find_line_num(JSContext *ctx, JSFunctionBytecode *b,
     *pcol_num = 0;
     return 0;
 }
+
+// [Debugger Begin] PC to line
+int JS_GetCurrentLocation(
+    JSContext* ctx,
+    JSDebugLocation* out_loc
+)
+{
+    JSStackFrame* sf;
+    JSFunctionBytecode* b;
+    uint32_t pc;
+    int col;
+
+    sf = ctx->rt->current_stack_frame;
+
+    if (!sf)
+        return 0;
+
+    if (!JS_IsObject(sf->cur_func))
+        return 0;
+
+    b = JS_VALUE_GET_PTR(sf->cur_func);
+
+    if (!b)
+        return 0;
+
+    pc = sf->cur_pc - b->byte_code_buf;
+
+    out_loc->filename = b->debug.filename;
+    out_loc->line = find_line_num(ctx, b, pc, &col);
+    out_loc->col = col;
+
+    return 1;
+}
+// [Debugger End]
 
 /* return a string property without executing arbitrary JS code (used
    when dumping the stack trace or in debug print). */
